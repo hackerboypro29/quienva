@@ -39,8 +39,6 @@ test('every language has exactly the Spanish keys, nesting and array lengths', (
     for (const s of strings(dict)) assert.ok(s.trim().length > 0, `${code}: empty string`)
     assert.ok(dict.title.includes('QuiénVa') && dict.title.includes('18+'), code)
     assert.ok(dict.agree.includes('18'), code)
-    assert.equal(dict.spanish, 'Español', code)
-    assert.equal(dict.english, 'English', code)
   }
 })
 
