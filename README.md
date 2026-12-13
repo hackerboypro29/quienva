@@ -3,7 +3,13 @@
 Chat al azar uno a uno para adultos (18+): **texto**, **video** con texto al lado, o
 **pregunta** compartida para romper el hielo. Intereses, idioma preferido
 (español/inglés/cualquiera), sin cuenta, sin guardar conversaciones, con parar,
-siguiente, reportar y bloquear. Español/English, modo oscuro por defecto y claro.
+siguiente, reportar y bloquear. La interfaz completa está en **24 idiomas**
+(español, inglés, portugués, francés, italiano, alemán, neerlandés, sueco,
+polaco, checo, rumano, ucraniano, ruso, griego, turco, árabe, hebreo, hindi,
+indonesio, vietnamita, tailandés, chino simplificado, japonés y coreano) con
+traducciones escritas a mano; el idioma elegido se guarda en el navegador y la
+página reabre en ese mismo idioma hasta cambiarlo (árabe y hebreo van de
+derecha a izquierda). Modo oscuro por defecto y claro.
 
 Random one-to-one text and video chat for adults 18+, no account, chats not stored.
 
@@ -62,5 +68,9 @@ builds production. With no env/SQL the app shows a friendly setup screen.
   (text still works). Matching needs at least two people online in the same mode.
   Clean, accurate SEO is included, but nobody can promise Google will index or
   never restrict a random-chat site.
+- The interface language is separate from matching: the database still only
+  filters any/Spanish/English for the other person, chat messages and typed
+  interests are never translated, and the static about/safety/privacy/terms
+  pages remain in Spanish.
 - Free Supabase projects can pause after inactivity and have realtime/connection
   limits; this is built for small, friendly scale.
