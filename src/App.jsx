@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, configured } from './lib/supabase.js'
-import { T, LANGUAGES, resolveLanguage, isRtl } from './lib/i18n.js'
+import { T, LANGUAGES, resolveLanguage, resolveWantLanguage, isRtl } from './lib/i18n.js'
 import {
   parseInterests, cleanText, looksLikePersonalInfo, promptFor, PROMPTS,
   timeLabel, getDevice, getBlocks, addBlock,
@@ -21,7 +21,7 @@ export default function App() {
   const [screen, setScreen] = useState('home') // home | waiting | chat | ended
   const [endedKey, setEndedKey] = useState('ended') // i18n key, so it retranslates
   const [mode, setMode] = useState('text')
-  const [prefLang, setPrefLang] = useState('any')
+  const [prefLang, setPrefLang] = useState(() => resolveWantLanguage(localStorage.getItem('qv_want_lang')))
   const [interests, setInterests] = useState(() => localStorage.getItem('qv_interests') || '')
   const [filter, setFilter] = useState(() => localStorage.getItem('qv_filter') !== '0')
   const [agreed, setAgreed] = useState(() => sessionStorage.getItem('qv_18') === '1')
@@ -70,6 +70,7 @@ export default function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
   useEffect(() => { localStorage.setItem('qv_filter', filter ? '1' : '0') }, [filter])
+  useEffect(() => { localStorage.setItem('qv_want_lang', prefLang) }, [prefLang])
   useEffect(() => {
     if (!configured) return
     supabase.rpc('qv_health').then(({ error: e }) => setDbReady(!e))
@@ -114,7 +115,7 @@ export default function App() {
     localStorage.setItem('qv_interests', interests)
     const { data, error: e } = await supabase.rpc('qv_join_queue', {
       p_device: device.current.id, p_secret: device.current.secret,
-      p_mode: mode, p_lang: prefLang,
+      p_mode: mode, p_lang: lang, p_want_lang: prefLang,
       p_interests: parseInterests(interests), p_blocked: getBlocks(),
     })
     if (e || !data) { setError('error'); return }
@@ -320,9 +321,12 @@ export default function App() {
                 <div>
                   <label>{t.lang}
                     <select value={prefLang} onChange={(e) => setPrefLang(e.target.value)}>
-                      <option value="any">{t.any}</option><option value="es">{t.spanish}</option>
-                      <option value="en">{t.english}</option>
-                    </select></label>
+                      <option value="any">{t.any}</option>
+                      {LANGUAGES.map(({ code, name }) => (
+                        <option key={code} value={code} lang={code}>{name}</option>
+                      ))}
+                    </select>
+                    <small>{t.langHelp}</small></label>
                   <label className="check"><input type="checkbox" checked={filter}
                     onChange={(e) => setFilter(e.target.checked)} /> {t.filter}</label>
                 </div>
