@@ -43,7 +43,7 @@ h1{font-size:clamp(2.1rem,6vw,4rem);line-height:1.04;letter-spacing:-.04em;margi
 .panel{padding:24px;max-width:840px;margin:14px auto;animation:rise .7s .08s ease both}
 .setup{padding:26px;max-width:680px;margin:14px auto;line-height:1.6}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.mode{text-align:left;padding:18px;border-radius:20px;border:1px solid var(--line);
+.mode{text-align:start;padding:18px;border-radius:20px;border:1px solid var(--line);
   background:var(--input);color:var(--text);display:flex;flex-direction:column;gap:5px;
   transition:transform .18s,border-color .18s,box-shadow .18s}
 .mode:hover{transform:translateY(-3px)}
@@ -58,7 +58,7 @@ input[type=text],label input:not([type=checkbox]):not([type=radio]),select,texta
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:650;margin:10px 0;line-height:1.45}
 .check input{width:19px;height:19px;accent-color:var(--a);flex:none;margin-top:1px}
 .rules{border:1px solid var(--line);border-radius:20px;padding:6px 20px 14px;background:rgba(124,92,255,.07)}
-.rules h2{font-size:1.05rem}.rules ul{color:var(--muted);line-height:1.65;padding-left:20px}
+.rules h2{font-size:1.05rem}.rules ul{color:var(--muted);line-height:1.65;padding-inline-start:20px}
 .agree{font-weight:800}
 .big{width:100%;border:0;border-radius:18px;padding:17px;margin-top:18px;color:#fff;
   font-size:1.12rem;font-weight:900;letter-spacing:.01em;
@@ -70,7 +70,7 @@ input[type=text],label input:not([type=checkbox]):not([type=radio]),select,texta
   border:1px solid rgba(255,92,108,.4);padding:12px 14px;border-radius:14px;line-height:1.5}
 html[data-theme=light] .error{color:#9b1230}
 .how{max-width:840px;margin:34px auto 8px;text-align:center}
-.how ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:left}
+.how ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:start}
 .how li{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;
   color:var(--muted);line-height:1.55}
 .how li b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;
@@ -116,7 +116,7 @@ html[data-theme=light] .error{color:#9b1230}
 .emojiRow button{background:transparent;border:0;font-size:1.15rem;padding:5px;border-radius:10px}
 .emojiRow button:hover{background:var(--input)}
 .emojiRow .ice{font-size:.86rem;font-weight:850;color:var(--b);border:1px solid var(--line);
-  border-radius:999px;padding:6px 12px;margin-left:auto}
+  border-radius:999px;padding:6px 12px;margin-inline-start:auto}
 .composer{display:grid;grid-template-columns:auto auto 1fr auto;gap:8px;align-items:stretch}
 .composer textarea{margin:0;resize:none}
 .composer button{border:0;border-radius:14px;padding:0 16px;font-weight:900;color:#fff}
@@ -128,7 +128,7 @@ html[data-theme=light] .error{color:#9b1230}
 .remote{aspect-ratio:4/3}.local{aspect-ratio:16/7}
 .videos video{width:100%;height:100%;object-fit:cover;display:block}
 .local video{transform:scaleX(-1)} .blurred{filter:blur(18px)}
-.vlabel{position:absolute;left:12px;bottom:12px;background:rgba(5,5,15,.72);color:#fff;
+.vlabel{position:absolute;inset-inline-start:12px;bottom:12px;background:rgba(5,5,15,.72);color:#fff;
   padding:6px 11px;border-radius:999px;font-size:.8rem;font-weight:800}
 .videoWait{position:absolute;inset:0;display:grid;place-items:center;color:#cfcdf5;margin:0}
 .vcontrols{display:flex;gap:8px;flex-wrap:wrap}
@@ -154,3 +154,18 @@ footer a{color:var(--muted)}
   *,*::before{animation-duration:.01ms!important;animation-iteration-count:1!important;
     transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Language selector (native names) + RTL / complex-script care */
+.langPick{display:inline-flex;align-items:center;gap:6px;background:var(--card);
+  border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 12px}
+html[dir=rtl] .langPick{padding:3px 12px 3px 6px}
+.langPick select{width:auto;max-width:172px;margin:0;padding:6px 4px;border:0;
+  background:transparent;color:var(--text);font-weight:800;font-size:.92rem;cursor:pointer}
+.langPick select option{background:var(--bg2);color:var(--text);font-weight:600}
+html[dir=rtl] .msg{border-radius:18px 18px 5px 18px}
+html[dir=rtl] .msg.me{border-radius:18px 18px 18px 5px}
+/* Letter-spacing breaks Arabic joining and can clip Devanagari/Thai/Hebrew. */
+html[lang=ar] *,html[lang=he] *,html[lang=hi] *,html[lang=th] *{letter-spacing:normal!important}
+html[lang=ar] body,html[lang=he] body,html[lang=hi] body,html[lang=th] body{line-height:1.65}
+html[lang=th] h1,html[lang=hi] h1{line-height:1.25}
+@media (max-width:520px){.langPick select{max-width:128px} header{gap:8px} nav{gap:8px}}

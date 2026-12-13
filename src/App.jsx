@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, configured } from './lib/supabase.js'
-import { T } from './lib/i18n.js'
+import { T, LANGUAGES, resolveLanguage, isRtl } from './lib/i18n.js'
 import {
   parseInterests, cleanText, looksLikePersonalInfo, promptFor, PROMPTS,
   timeLabel, getDevice, getBlocks, addBlock,
@@ -15,11 +15,11 @@ function withTimeout(promise, ms) {
 }
 
 export default function App() {
-  const [lang, setLang] = useState(() => localStorage.getItem('qv_lang') || 'es')
+  const [lang, setLang] = useState(() => resolveLanguage(localStorage.getItem('qv_lang')))
   const [theme, setTheme] = useState(() => localStorage.getItem('qv_theme') || 'dark')
   const t = T[lang]
   const [screen, setScreen] = useState('home') // home | waiting | chat | ended
-  const [endedText, setEndedText] = useState('')
+  const [endedKey, setEndedKey] = useState('ended') // i18n key, so it retranslates
   const [mode, setMode] = useState('text')
   const [prefLang, setPrefLang] = useState('any')
   const [interests, setInterests] = useState(() => localStorage.getItem('qv_interests') || '')
@@ -58,7 +58,13 @@ export default function App() {
   const [remoteStream, setRemoteStream] = useState(null)
   const [localStream, setLocalStream] = useState(null)
 
-  useEffect(() => { localStorage.setItem('qv_lang', lang); document.documentElement.lang = lang }, [lang])
+  useEffect(() => {
+    // Whatever language is left selected is saved and restored on return.
+    localStorage.setItem('qv_lang', lang)
+    document.documentElement.lang = lang
+    document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
+    document.title = T[lang].title
+  }, [lang])
   useEffect(() => {
     localStorage.setItem('qv_theme', theme)
     document.documentElement.dataset.theme = theme
@@ -95,14 +101,14 @@ export default function App() {
         navigator.mediaDevices.getUserMedia({ video: true, audio: true }), 12000)
       streamRef.current = stream; setLocalStream(stream); return true
     } catch (e) {
-      setError(e?.message === 'qv_timeout' ? t.camTimeout : t.camDenied)
+      setError(e?.message === 'qv_timeout' ? 'camTimeout' : 'camDenied')
       return false
     }
   }
 
   async function start() {
     setError(''); setWarn('')
-    if (!agreed) { setError(t.needAgree); return }
+    if (!agreed) { setError('needAgree'); return }
     if (mode === 'video' && !(await ensureCamera())) return
     device.current = device.current || getDevice()
     localStorage.setItem('qv_interests', interests)
@@ -111,7 +117,7 @@ export default function App() {
       p_mode: mode, p_lang: prefLang,
       p_interests: parseInterests(interests), p_blocked: getBlocks(),
     })
-    if (e || !data) { setError(t.error); return }
+    if (e || !data) { setError('error'); return }
     ticketRef.current = data.ticket_id
     if (data.status === 'matched') return enterRoom(data)
     setScreen('waiting'); setWaitSecs(0)
@@ -121,7 +127,7 @@ export default function App() {
         p_device: device.current.id, p_secret: device.current.secret,
         p_ticket: ticketRef.current })
       if (d?.status === 'matched') { clearTimers(); enterRoom(d) }
-      else if (d?.status === 'gone') { cleanup({ keepStream: false }); setScreen('home'); setError(t.error) }
+      else if (d?.status === 'gone') { cleanup({ keepStream: false }); setScreen('home'); setError('error') }
     }, 1200)
   }
 
@@ -145,7 +151,7 @@ export default function App() {
       .on('broadcast', { event: 'typing' }, () => {
         setPartnerTyping(true)
         setTimeout(() => setPartnerTyping(false), 2500) })
-      .on('broadcast', { event: 'bye' }, () => finish(t.left))
+      .on('broadcast', { event: 'bye' }, () => finish('left'))
       .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload))
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') ch.send({ type: 'broadcast', event: 'ready', payload: {} })
@@ -155,7 +161,7 @@ export default function App() {
       const { data: d } = await supabase.rpc('qv_poll', {
         p_device: device.current.id, p_secret: device.current.secret,
         p_ticket: ticketRef.current })
-      if (d?.status === 'ended' && !d.ended_by_me) finish(t.left)
+      if (d?.status === 'ended' && !d.ended_by_me) finish('left')
     }, 4000)
   }
 
@@ -199,9 +205,9 @@ export default function App() {
     } catch { /* a failed signal leaves text chat working */ }
   }
 
-  function finish(text) {
+  function finish(key) { // key into the dictionary, never a frozen string
     cleanup({ keepStream: false })
-    setEndedText(text); setScreen('ended'); setReportOpen(false)
+    setEndedKey(key); setScreen('ended'); setReportOpen(false)
   }
 
   async function leave(next) {
@@ -223,7 +229,7 @@ export default function App() {
         p_secret: device.current.secret, p_room: roomRef.current.room_id,
         p_reason: reason, p_details: null })
     }
-    finish(t.ended)
+    finish('ended')
   }
   function blockOnly() {
     if (roomRef.current) addBlock(roomRef.current.partner_id)
@@ -234,7 +240,7 @@ export default function App() {
     const text = input.trim().slice(0, 1000)
     if (!text) return
     if (looksLikePersonalInfo(text) && warnedText.current !== text) {
-      warnedText.current = text; setWarn(t.personal); return
+      warnedText.current = text; setWarn('personal'); return
     }
     setWarn(''); warnedText.current = ''
     const ts = Date.now()
@@ -260,6 +266,7 @@ export default function App() {
     if (kind === 'audio') setMicOn(track.enabled); else setCamOn(track.enabled)
   }
 
+  const arrow = isRtl(lang) ? '←' : '→'
   const modes = [
     ['text', '💬', t.text, t.textD], ['video', '🎥', t.video, t.videoD],
     ['question', '✨', t.question, t.questionD],
@@ -272,8 +279,13 @@ export default function App() {
         <nav>
           <a href="safety.html">{t.safety}</a><a href="privacy.html">{t.privacy}</a>
           <a href="terms.html">{t.terms}</a>
-          <button className="chip" onClick={() => setLang(lang === 'es' ? 'en' : 'es')}>
-            {lang === 'es' ? 'EN' : 'ES'}</button>
+          <label className="langPick"><span aria-hidden="true">🌐</span>
+            <select aria-label={t.uiLanguage} value={lang}
+              onChange={(e) => setLang(resolveLanguage(e.target.value))}>
+              {LANGUAGES.map(({ code, name }) => (
+                <option key={code} value={code} lang={code}>{name}</option>
+              ))}
+            </select></label>
           <button className="chip" aria-label={theme === 'dark' ? t.light : t.dark}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? '☀️' : '🌙'}</button>
@@ -322,9 +334,9 @@ export default function App() {
                     sessionStorage.setItem('qv_18', e.target.checked ? '1' : '0') }} />
                   <span>{t.agree}</span></label>
               </div>
-              {error && <p className="error" role="alert">{error}</p>}
+              {error && <p className="error" role="alert">{t[error] || t.error}</p>}
               <button className="big" onClick={start} disabled={dbReady === null}>
-                {dbReady === null ? t.connecting : `${t.start} →`}</button>
+                {dbReady === null ? t.connecting : `${t.start} ${arrow}`}</button>
               <p className="fine">{t.tips}</p>
             </section>
           )}
@@ -353,7 +365,7 @@ export default function App() {
               <div className="remote">
                 <video ref={remoteVideo} autoPlay playsInline />
                 {!remoteStream && <p className="videoWait">🎥 {t.connecting}</p>}
-                <span className="vlabel">{t.stranger}{conn ? ` · ${t.connState}: ${conn}` : ''}</span>
+                <span className="vlabel">{t.stranger}{conn ? ` · ${t.connState}: ${t.connStates[conn] || conn}` : ''}</span>
               </div>
               <div className="local">
                 <video ref={localVideo} autoPlay muted playsInline className={blur ? 'blurred' : ''} />
@@ -387,13 +399,13 @@ export default function App() {
               <p className="fine centerText">{t.tips}</p>
               {messages.map((m) => (
                 <div key={m.id} className={m.me ? 'msg me' : 'msg'}>
-                  <p>{cleanText(m.text, filter)}</p>
+                  <p dir="auto">{cleanText(m.text, filter)}</p>
                   <small>{m.me ? t.you : t.stranger} · {timeLabel(m.ts, lang)}</small>
                 </div>
               ))}
               {partnerTyping && <p className="typing">●●● {t.typing}</p>}
             </div>
-            {warn && <p className="error" role="alert">{warn}</p>}
+            {warn && <p className="error" role="alert">{t[warn]}</p>}
             <div className="emojiRow">
               {EMOJIS.map((e) => <button key={e} onClick={() => setInput(input + e)}>{e}</button>)}
               <button className="ice" onClick={() => setInput(
@@ -402,7 +414,7 @@ export default function App() {
             </div>
             <div className="composer">
               <button className="stop" onClick={() => leave(false)}>{t.stop}</button>
-              <button className="next" onClick={() => leave(true)}>{t.next} →</button>
+              <button className="next" onClick={() => leave(true)}>{t.next} {arrow}</button>
               <textarea value={input} rows={2} maxLength={1000} placeholder={t.typePh}
                 aria-label={t.typePh}
                 onChange={(e) => {
@@ -424,9 +436,9 @@ export default function App() {
 
       {screen === 'ended' && (
         <main className="center">
-          <div className="bigMark">¿?</div><h1>{endedText}</h1>
-          {error && <p className="error">{error}</p>}
-          <button className="big" onClick={start}>{t.again} →</button>
+          <div className="bigMark">¿?</div><h1>{t[endedKey]}</h1>
+          {error && <p className="error">{t[error] || t.error}</p>}
+          <button className="big" onClick={start}>{t.again} {arrow}</button>
           <button className="ghost" onClick={() => setScreen('home')}>{t.home}</button>
         </main>
       )}
@@ -435,11 +447,11 @@ export default function App() {
         <div className="overlay" role="dialog" aria-modal="true" aria-label={t.reportTitle}>
           <div className="card modal">
             <h2>🚩 {t.reportTitle}</h2><p>{t.reportD}</p>
-            {Object.entries(t.reasons).map(([value, label]) => (
+            {['nudity', 'minor', 'harassment', 'spam', 'recording', 'other'].map((value) => { const label = t.reasons[value]; return (
               <label key={value} className="check">
                 <input type="radio" name="reason" checked={reason === value}
                   onChange={() => setReason(value)} /> {label}</label>
-            ))}
+            ) })}
             <button className="big danger" onClick={submitReport}>{t.sendReport}</button>
             <button className="ghost" onClick={() => setReportOpen(false)}>{t.close}</button>
           </div>
