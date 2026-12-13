@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hackerboypro29.github.io/quienva/sitemap.xml
