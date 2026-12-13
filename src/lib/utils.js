@@ -1,3 +1,7 @@
+import { PROMPTS, resolveLanguage } from './i18n.js'
+
+export { PROMPTS }
+
 export function parseInterests(raw) {
   const out = []
   for (const part of String(raw || '').split(/[,\n]/)) {
@@ -30,32 +34,14 @@ export function looksLikePersonalInfo(text) {
   return /[\w.+-]+@[\w-]+\.[\w.]{2,}/.test(s) || /(?:\+?\d[\s.-]?){9,}/.test(s)
 }
 
-export const PROMPTS = {
-  es: [
-    '¿Qué canción tienes pegada esta semana?', '¿Playa o montaña, y por qué?',
-    '¿Qué comida podrías comer todos los días?', '¿Cuál es tu talento escondido?',
-    'Si pudieras viajar mañana, ¿a dónde irías?', '¿Qué película recomiendas siempre?',
-    '¿Café, té o jugo para empezar el día?', '¿Qué aprendiste este año?',
-    '¿Cuál fue tu mejor concierto o partido?', '¿Qué harías con un día libre perfecto?',
-    '¿Qué juego o pasatiempo te relaja?', 'Cuenta algo bueno que te pasó hoy.',
-  ],
-  en: [
-    'What song is stuck in your head this week?', 'Beach or mountains, and why?',
-    'What food could you eat every day?', 'What is your hidden talent?',
-    'If you could travel tomorrow, where would you go?', 'What movie do you always recommend?',
-    'Coffee, tea, or juice to start the day?', 'What did you learn this year?',
-    'What was your best concert or game?', 'What does a perfect day off look like?',
-    'What game or hobby relaxes you?', 'Tell me something good that happened today.',
-  ],
-}
 
 export function promptFor(lang, idx) {
-  const list = PROMPTS[lang] || PROMPTS.es
+  const list = PROMPTS[resolveLanguage(lang)]
   return list[((idx % list.length) + list.length) % list.length]
 }
 
 export function timeLabel(ts, lang) {
-  return new Date(ts).toLocaleTimeString(lang === 'es' ? 'es' : 'en',
+  return new Date(ts).toLocaleTimeString(resolveLanguage(lang),
     { hour: 'numeric', minute: '2-digit' })
 }
 
