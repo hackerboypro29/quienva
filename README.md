@@ -1,8 +1,10 @@
 # QuiénVa ¿?
 
 Chat al azar uno a uno para adultos (18+): **texto**, **video** con texto al lado, o
-**pregunta** compartida para romper el hielo. Intereses, idioma preferido
-(español/inglés/cualquiera), sin cuenta, sin guardar conversaciones, con parar,
+**pregunta** compartida para romper el hielo. Intereses, idioma de la otra
+persona (cualquiera o uno de los 24, con emparejamiento estricto en ambas
+direcciones y sin sustitución por otro idioma), sin cuenta, sin guardar
+conversaciones, con parar,
 siguiente, reportar y bloquear. La interfaz completa está en **24 idiomas**
 (español, inglés, portugués, francés, italiano, alemán, neerlandés, sueco,
 polaco, checo, rumano, ucraniano, ruso, griego, turco, árabe, hebreo, hindi,
@@ -44,8 +46,14 @@ builds production. With no env/SQL the app shows a friendly setup screen.
   (`qv_join_queue`, `qv_poll`, `qv_leave`, `qv_report`, `qv_health`); anon has
   no table grants and there are no RLS policies, so the queue and reports cannot
   be listed. Matching locks both ticket rows (`FOR UPDATE SKIP LOCKED`), respects
-  mode, language, and blocks in both directions, prefers common interests, and
-  falls back after about 8 seconds. Stale waiting tickets are cleaned on join.
+  mode and blocks, and language strictly in both directions: your own
+  language is the interface language you selected, and if you pick a language
+  for the other person you are only matched with someone using it whose own
+  choice also accepts yours ('any' accepts everyone). Language never falls
+  back; only the common-interest preference relaxes after about 8 seconds.
+  Stale waiting tickets are cleaned on join. An already-live database is
+  upgraded with `language-matching-migration.sql` (run it before deploying
+  new code), not by rerunning `supabase.sql`.
 - **Anonymous device identity.** A random device id plus a browser-only secret
   (stored hashed) powers local blocks and reports. No name, email, or password.
 - **No stored content.** Text and WebRTC signaling go over a Supabase Realtime
@@ -68,9 +76,10 @@ builds production. With no env/SQL the app shows a friendly setup screen.
   (text still works). Matching needs at least two people online in the same mode.
   Clean, accurate SEO is included, but nobody can promise Google will index or
   never restrict a random-chat site.
-- The interface language is separate from matching: the database still only
-  filters any/Spanish/English for the other person, chat messages and typed
-  interests are never translated, and the static about/safety/privacy/terms
-  pages remain in Spanish.
+- A language choice is about the interface language each person has
+  selected, not a verified skill, and picking a rare language can mean a
+  long wait because there is no fallback. Chat messages and typed interests
+  are never translated, and the static about/safety/privacy/terms pages
+  remain in Spanish.
 - Free Supabase projects can pause after inactivity and have realtime/connection
   limits; this is built for small, friendly scale.

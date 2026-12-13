@@ -1,6 +1,7 @@
 -- QuiénVa — anonymous 18+ random text/video chat
--- Made for a fresh, standalone Supabase project (also safe in an existing
--- one): creates ONLY new qv_ objects. No Auth or storage setup needed.
+-- Made for a fresh, standalone Supabase project: creates ONLY new qv_
+-- objects. No Auth or storage setup needed. For an already-live QuiénVa
+-- database, run language-matching-migration.sql instead of this file.
 -- No accounts, no email, no stored chat messages or video.
 -- Browser access is RPC-only: anon/authenticated get no table access at all,
 -- so the queue and reports cannot be listed or dumped from the client.
@@ -28,7 +29,15 @@ create table if not exists public.qv_queue (
   ticket_id uuid primary key default gen_random_uuid(),
   device_id uuid not null references public.qv_devices(device_id),
   mode text not null check (mode in ('text', 'video', 'question')),
-  lang text not null check (lang in ('es', 'en', 'any')),
+  -- lang = own interface language ('any' only from cached old clients);
+  -- want_lang = the other person's language they picked, or 'any'.
+  lang text not null constraint qv_queue_lang_check check (lang in (
+      'es', 'en', 'pt', 'fr', 'it', 'de', 'nl', 'sv', 'pl', 'cs', 'ro', 'uk', 'ru',
+      'el', 'tr', 'ar', 'he', 'hi', 'id', 'vi', 'th', 'zh-CN', 'ja', 'ko', 'any')),
+  want_lang text not null default 'any'
+    constraint qv_queue_want_lang_check check (want_lang in (
+      'es', 'en', 'pt', 'fr', 'it', 'de', 'nl', 'sv', 'pl', 'cs', 'ro', 'uk', 'ru',
+      'el', 'tr', 'ar', 'he', 'hi', 'id', 'vi', 'th', 'zh-CN', 'ja', 'ko', 'any')),
   interests text[] not null default '{}',
   blocked_ids uuid[] not null default '{}',
   status text not null default 'waiting' check (status in ('waiting', 'matched', 'ended')),
@@ -125,10 +134,19 @@ begin
   );
 end $$;
 
+create or replace function public.qv_is_language(p_code text)
+returns boolean language sql immutable as $$
+  select p_code is not null and p_code in (
+    'es', 'en', 'pt', 'fr', 'it', 'de', 'nl', 'sv', 'pl', 'cs', 'ro', 'uk', 'ru',
+    'el', 'tr', 'ar', 'he', 'hi', 'id', 'vi', 'th', 'zh-CN', 'ja', 'ko')
+$$;
+
 -- Atomic matching: our ticket row is locked, the partner row is taken
 -- FOR UPDATE SKIP LOCKED, so two people can never be matched twice.
--- Common interests win first; after ~8 seconds (or with no interests)
--- anyone compatible is accepted, so nobody waits forever for a tag.
+-- Language is strict and two-way, with NO fallback ever: each side's
+-- want_lang must be 'any' or exactly the other side's own lang. Common
+-- interests win first; after ~8 seconds (or with no interests) the
+-- interest preference relaxes, but language, mode and blocks never do.
 create or replace function public.qv_try_match(p_ticket uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare t public.qv_queue; v_cand record; v_room uuid; v_fallback boolean;
@@ -147,7 +165,8 @@ begin
      and q.device_id <> t.device_id
      and q.mode = t.mode
      and q.heartbeat_at > now() - interval '20 seconds'
-     and (t.lang = 'any' or q.lang = 'any' or q.lang = t.lang)
+     and (t.want_lang = 'any' or q.lang = t.want_lang)
+     and (q.want_lang = 'any' or t.lang = q.want_lang)
      and not (q.device_id = any(t.blocked_ids))
      and not (t.device_id = any(q.blocked_ids))
      and (cardinality(public.qv_common(q.interests, t.interests)) > 0
@@ -170,7 +189,8 @@ end $$;
 
 revoke all on function public.qv_verify_device(uuid, text),
   public.qv_clean_interests(text[]), public.qv_common(text[], text[]),
-  public.qv_state_json(uuid), public.qv_try_match(uuid)
+  public.qv_state_json(uuid), public.qv_is_language(text),
+  public.qv_try_match(uuid)
   from public, anon, authenticated;
 
 -- ---------- public RPCs (the only browser entry points) ----------
@@ -180,15 +200,35 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object('ok', true)
 $$;
 
+drop function if exists public.qv_join_queue(uuid, text, text, text, text[], uuid[]);
+
+-- p_lang is the caller's OWN language (the interface language they have
+-- selected); p_want_lang is the other person's language they picked
+-- ('any' or one of the 24 codes). Cached old clients send only p_lang in
+-- ('es', 'en', 'any') and no p_want_lang: that single old field becomes
+-- both own and want. A legacy own 'any' therefore only ever satisfies a
+-- want of 'any' under the two-way rule in qv_try_match.
 create or replace function public.qv_join_queue(
   p_device uuid, p_secret text, p_mode text, p_lang text,
-  p_interests text[] default '{}', p_blocked uuid[] default '{}')
+  p_interests text[] default '{}', p_blocked uuid[] default '{}',
+  p_want_lang text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_ticket uuid;
+declare v_ticket uuid; v_own text; v_want text;
 begin
-  if p_mode not in ('text', 'video', 'question')
-     or p_lang not in ('es', 'en', 'any') then
+  if p_mode is null or p_mode not in ('text', 'video', 'question') then
     raise exception 'qv_bad_request';
+  end if;
+  if p_want_lang is null then
+    if p_lang is null or p_lang not in ('es', 'en', 'any') then
+      raise exception 'qv_bad_request';
+    end if;
+    v_own := p_lang; v_want := p_lang;
+  else
+    if not public.qv_is_language(p_lang)
+       or not (p_want_lang = 'any' or public.qv_is_language(p_want_lang)) then
+      raise exception 'qv_bad_request';
+    end if;
+    v_own := p_lang; v_want := p_want_lang;
   end if;
   perform public.qv_verify_device(p_device, p_secret);
   -- stale cleanup on every join: dead waiting tickets and old rows
@@ -196,8 +236,8 @@ begin
     where (status = 'waiting' and heartbeat_at < now() - interval '45 seconds')
        or created_at < now() - interval '2 days';
   delete from public.qv_queue where device_id = p_device and status = 'waiting';
-  insert into public.qv_queue (device_id, mode, lang, interests, blocked_ids)
-    values (p_device, p_mode, p_lang, public.qv_clean_interests(p_interests),
+  insert into public.qv_queue (device_id, mode, lang, want_lang, interests, blocked_ids)
+    values (p_device, p_mode, v_own, v_want, public.qv_clean_interests(p_interests),
             (coalesce(p_blocked, '{}'))[1:500])
     returning ticket_id into v_ticket;
   perform public.qv_try_match(v_ticket);
@@ -264,12 +304,12 @@ begin
 end $$;
 
 revoke all on function public.qv_health(),
-  public.qv_join_queue(uuid, text, text, text, text[], uuid[]),
+  public.qv_join_queue(uuid, text, text, text, text[], uuid[], text),
   public.qv_poll(uuid, text, uuid), public.qv_leave(uuid, text, uuid),
   public.qv_report(uuid, text, uuid, text, text)
   from public;
 grant execute on function public.qv_health(),
-  public.qv_join_queue(uuid, text, text, text, text[], uuid[]),
+  public.qv_join_queue(uuid, text, text, text, text[], uuid[], text),
   public.qv_poll(uuid, text, uuid), public.qv_leave(uuid, text, uuid),
   public.qv_report(uuid, text, uuid, text, text)
   to anon, authenticated;
